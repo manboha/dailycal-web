@@ -1,4 +1,4 @@
-// 화면: 여는 방식 알아내기, 오늘 데이터 받기, 글자 재기, SVG 그리기, 날짜 확인.
+// 화면: 여는 방식 알아내기, 데이터 저장·갱신, 글자 재기, SVG 그리기, 날짜 확인, 쓸어서 넘기기.
 import { CARD_H, CARD_W, FACE, isRed, layout, shiftDate, swipeRange } from './layout.js';
 import { loadPage } from './data.js';
 import { cachedGet, DATA_CACHE, storedIndex, sync } from './store.js';
@@ -7,13 +7,13 @@ const params = new URLSearchParams(location.search);
 const preview = params.has('preview');
 // 윈도우 앱과 겹쳐 보기용: 화면 크기와 관계없이 420×680 카드를 왼쪽 위에 그린다.
 const cardMode = params.has('card');
-// 휴대폰 화면에서 큰 날짜 숫자를 뺀 글자의 배율(사용자 요청). 시험용으로 ?text=1.3처럼 바꿔 볼 수 있다.
+// 휴대폰 화면에서 큰 날짜 숫자를 뺀 글자의 배율. ?text=1.3처럼 바꿔 볼 수 있다.
 const TEXT_SCALE = Number(params.get('text')) || 1.2;
-// 휴대폰 화면에서 큰 날짜 숫자의 배율(사용자 요청). 시험용으로 ?digit=0.9처럼 바꿔 볼 수 있다.
+// 휴대폰 화면에서 큰 날짜 숫자의 배율. ?digit=0.9처럼 바꿔 볼 수 있다.
 const DIGIT_SCALE = Number(params.get('digit')) || 0.85;
-// 휴대폰 화면에서 요일·음력 글자를 한 번 더 키우는 배율과, 세로 뜻 줄 사이 간격의 배율(사용자 요청).
+// 휴대폰 화면에서 요일·음력 글자를 한 번 더 키우는 배율과, 세로 뜻 줄 사이 간격의 배율.
 const SMALL_SCALE = 1.2;
-// 오늘이 아닌 날을 볼 때의 표시 시안(A 숫자 회색, B 속 빈 숫자, C 진행 선 위 점). ?mark=로 바꿔 볼 수 있다.
+// 오늘이 아닌 날의 표시: A 숫자 회색(기본), B 속 빈 숫자, C 진행 선 위 점. ?mark=로 바꿔 볼 수 있다.
 const AWAY_MARK = params.get('mark') || 'A';
 const COLUMN_GAP = 0.85;
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -132,7 +132,7 @@ function safeArea() {
 }
 
 /**
- * 화면 크기에 맞는 배치(설계 「화면」).
+ * 화면 크기에 맞는 배치.
  * 세로: 폭을 420으로 보고 늘인다. 위쪽 묶음은 위에, 문장 묶음은 아래에 붙인다.
  * 가로: 왼쪽 단(머리·숫자·낱말)과 오른쪽 단(문장)을 나란히, 두 단 840×360 이상을 안전 영역 안에 넣는다.
  * 세로인데 420×680보다 넓적하면: 카드 모양 그대로 가운데에 둔다.
@@ -154,7 +154,7 @@ function arrange(page) {
   if (H / W < CARD_H / CARD_W) return { w: CARD_W, h: CARD_H, items: layout(page, measure, { away: away() }) };
   const k = W / CARD_W;
   const h = H / k;
-  // 윈도우 카드의 윗여백(62)에 상태 표시줄 높이를 다 더하면 머리가 낮아 보여, 30단위 덜 내린다(사용자 결정).
+  // 윈도우 카드의 윗여백(62)에 상태 표시줄 높이를 다 더하면 머리가 낮아 보여, 30단위 덜 내린다.
   const top = Math.max(0, st / k - HEAD_TUCK);
   return { w: CARD_W, h, items: layout(page, measure, { width: CARD_W, height: h, top, bottom: h - sb / k, textScale: TEXT_SCALE, digitScale: DIGIT_SCALE, smallScale: SMALL_SCALE, columnGap: COLUMN_GAP, away: away() }) };
 }

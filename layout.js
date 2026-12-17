@@ -1,4 +1,4 @@
-// 일력 배치 계산. 윈도우 앱 D:\76_DailyCal\src\draw.rs의 build와 같은 계산을 옮긴 것이다.
+// 일력 배치 계산. 윈도우 앱 DailyCal의 draw.rs와 같은 계산을 옮긴 것이다.
 // 화면에 닿지 않는 순수 함수만 둔다(글자 폭은 measure로 받는다). node 시험에서도 읽는다.
 
 /** 카드 크기. 아래의 자리 값은 모두 이 좌표계(단위)를 기준으로 한다. */
@@ -6,7 +6,7 @@ export const CARD_W = 420;
 export const CARD_H = 680;
 const PAD_X = 36;
 
-/** 글꼴 이름과 굵기(윈도우 앱 main.rs의 STYLE). */
+/** 글꼴 이름과 굵기(윈도우 앱과 같음). */
 export const FACE = {
   digit: ['DailyCal Serif', 400],
   head: ['DailyCal Serif', 600],
@@ -38,7 +38,7 @@ export function shiftDate([year, month, day], n) {
   return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()];
 }
 
-/** 쓸어서 볼 수 있는 범위(오늘에서 며칠 앞·뒤): 올해 1월 1일부터 내일까지(사용자 결정). */
+/** 쓸어서 볼 수 있는 범위(오늘에서 며칠 앞·뒤): 올해 1월 1일부터 내일까지. */
 export function swipeRange(today) {
   return [1 - progress(...today)[0], 1];
 }
@@ -222,7 +222,7 @@ export function layout(page, measure, frame = {}) {
   const day = String(page.day);
   const DIGIT = 196 * DS;
   const bearing = measure.bearing(FACE.digit, DIGIT, day[0]);
-  // 오늘이 아닌 날: 시안 A는 숫자를 회색으로, B는 속이 빈 숫자로.
+  // 오늘이 아닌 날: A는 숫자를 회색으로, B는 속이 빈 숫자로.
   const mark = frame.away ? frame.away.mark : '';
   const digitColor = mark === 'A' ? 'gray' : mark === 'B' ? 'outline' : 'accent';
   const digitEnd = textLeft(FACE.digit, DIGIT, digitColor, l - bearing, DIGIT_BASE, day);
@@ -308,7 +308,7 @@ export function layout(page, measure, frame = {}) {
   const [nth, days] = progress(page.year, page.month, page.day);
   rect(0, H - 3, W, H, 'pale');
   rect(0, H - 3, (W * nth) / days, H, 'accent');
-  // 시안 C: 오늘이 아닌 날에는 진행 선 위 오늘 자리에 작은 점을 찍는다.
+  // C: 오늘이 아닌 날에는 진행 선 위 오늘 자리에 작은 점을 찍는다.
   if (mark === 'C') {
     const [tn, tdays] = progress(...frame.away.today);
     const at = frame.away.today[0] === page.year ? (W * tn) / tdays : frame.away.today[0] > page.year ? W - 4 : 4;

@@ -1,4 +1,4 @@
-// 데이터 저장과 갱신(설계 「저장과 갱신」). 화면과 떼어 두어 시험할 수 있게 한다.
+// 데이터 저장과 갱신. 화면과 떼어 두어 시험할 수 있게 한다.
 //
 // store는 저장소를 감싼 것이다(앱에서는 Cache API, 시험에서는 Map).
 //   get(key) → Uint8Array | null, put(key, bytes), keys() → [key], delete(key)
@@ -35,7 +35,7 @@ export function pick(index, [year, month, day]) {
   return want;
 }
 
-/** 파일 내용의 지문(SHA-256 앞 12자). 배포 명령의 make_index.py와 같다. */
+/** 파일 내용의 지문(SHA-256 앞 12자). data/index.json의 지문과 같은 방식. */
 export async function fingerprint(bytes) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
   return Array.from(hash, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 12);

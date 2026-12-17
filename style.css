@@ -1,4 +1,4 @@
-/* 색은 설계 「화면」의 색 표. 그날 색(accent·pale)은 body.red로 바꾼다. */
+/* 색. 그날 색(accent·pale)은 토·일·공휴일에 body.red로 바꾼다. */
 :root {
   --paper: #FAF7F0;
   --ink: #2E2C29;
