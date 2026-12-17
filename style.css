@@ -1,0 +1,103 @@
+/* 색은 설계 「화면」의 색 표. 그날 색(accent·pale)은 body.red로 바꾼다. */
+:root {
+  --paper: #FAF7F0;
+  --ink: #2E2C29;
+  --gray: #6F685C;
+  --accent: #268480;
+  --pale: #D4E2DC;
+  color-scheme: light dark;
+}
+body.red {
+  --accent: #C23446;
+  --pale: #F0D4D1;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #22201D;
+    --ink: #E6DFD2;
+    --gray: #9C9385;
+    --accent: #5FA9A3;
+    --pale: #2E3B39;
+  }
+  body.red {
+    --accent: #E07A86;
+    --pale: #44302F;
+  }
+}
+@font-face {
+  font-family: "DailyCal Serif";
+  src: url("fonts/dailycal-serif.woff2") format("woff2"), url("fonts/dailycal-serif.woff") format("woff");
+  font-weight: 400 600;
+  font-display: block;
+}
+@font-face {
+  font-family: "DailyCal Sans";
+  src: url("fonts/dailycal-sans.woff2") format("woff2"), url("fonts/dailycal-sans.woff") format("woff");
+  font-weight: 400;
+  font-display: block;
+}
+html, body {
+  /* 옆으로 쓸어 날을 넘길 때 브라우저의 뒤로 가기·당겨서 새로 고침이 일어나지 않게 한다. */
+  overscroll-behavior: none;
+  touch-action: pan-y pinch-zoom;
+  margin: 0;
+  height: 100%;
+  background: var(--paper);
+  overflow: hidden;
+}
+#cal, #cal svg {
+  display: block;
+  width: 100vw;
+  height: 100vh;
+}
+#cal text { white-space: pre; }
+/* 윈도우 앱과 겹쳐 보기(?card): 420×680 그대로 */
+#cal.card, #cal.card svg { width: 420px; height: 680px; }
+.c-paper { fill: var(--paper); }
+.c-ink { fill: var(--ink); }
+.c-gray { fill: var(--gray); }
+.c-accent { fill: var(--accent); }
+.c-pale { fill: var(--pale); }
+.c-outline { fill: none; stroke: var(--accent); stroke-width: 1.5; }
+#guide {
+  box-sizing: border-box;
+  padding: calc(env(safe-area-inset-top) + 48px) 28px 28px;
+  color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+}
+#guide h1 { color: var(--accent); font-size: 28px; margin: 0 0 16px; }
+/* 처음 여는데 인터넷이 없을 때(기기 글꼴) */
+#offline {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 24px;
+  color: var(--ink);
+  font: 17px/1.6 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+  text-align: center;
+}
+#offline[hidden] { display: none; }
+/* 그리지 못했을 때 까닭(빈 화면으로 남지 않게) */
+#problem {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 16px);
+  margin: 0;
+  color: var(--gray);
+  font: 13px/1.5 system-ui, -apple-system, "Apple SD Gothic Neo", sans-serif;
+}
+/* 안전 영역 재기용(보이지 않음) */
+#safe {
+  position: fixed;
+  visibility: hidden;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+/* 달의 밝은 쪽: 라이트는 종이색, 다크는 미색 */
+.c-lit { fill: var(--paper); }
+@media (prefers-color-scheme: dark) {
+  .c-lit { fill: var(--ink); }
+}
