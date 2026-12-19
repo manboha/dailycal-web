@@ -1,8 +1,8 @@
 // 서비스 워커. 앱 파일과 글꼴을 설치할 때 저장한다. 데이터는 앱이 따로 저장한다(store.js, 'dailycal-data').
 // VERSION과 BUILD는 배포할 때 적는다.
-const VERSION = '2026-12-17T20:51';
-// 앱 파일·글꼴·데이터의 지문.
-const BUILD = '90c0fdec2a68';
+const VERSION = '2026-12-19T10:46';
+// 앱 파일·글꼴·아이콘·데이터의 지문.
+const BUILD = '0968bceb71ca';
 const CACHE = 'dailycal-' + VERSION;
 const DATA = 'dailycal-data';
 const FILES = [

@@ -37,9 +37,6 @@ body.red {
   font-display: block;
 }
 html, body {
-  /* 옆으로 쓸어 날을 넘길 때 브라우저의 뒤로 가기·당겨서 새로 고침이 일어나지 않게 한다. */
-  overscroll-behavior: none;
-  touch-action: pan-y pinch-zoom;
   margin: 0;
   height: 100%;
   background: var(--paper);
@@ -58,7 +55,6 @@ html, body {
 .c-gray { fill: var(--gray); }
 .c-accent { fill: var(--accent); }
 .c-pale { fill: var(--pale); }
-.c-outline { fill: none; stroke: var(--accent); stroke-width: 1.5; }
 #guide {
   box-sizing: border-box;
   padding: calc(env(safe-area-inset-top) + 48px) 28px 28px;

@@ -1,5 +1,5 @@
-// 화면: 여는 방식 알아내기, 데이터 저장·갱신, 글자 재기, SVG 그리기, 날짜 확인, 쓸어서 넘기기.
-import { CARD_H, CARD_W, FACE, isRed, layout, shiftDate, swipeRange } from './layout.js';
+// 화면: 여는 방식 알아내기, 데이터 저장·갱신, 글자 재기, SVG 그리기, 날짜 확인.
+import { CARD_H, CARD_W, FACE, isRed, layout } from './layout.js';
 import { loadPage } from './data.js';
 import { cachedGet, DATA_CACHE, storedIndex, sync } from './store.js';
 
@@ -13,8 +13,6 @@ const TEXT_SCALE = Number(params.get('text')) || 1.2;
 const DIGIT_SCALE = Number(params.get('digit')) || 0.85;
 // 휴대폰 화면에서 요일·음력 글자를 한 번 더 키우는 배율과, 세로 뜻 줄 사이 간격의 배율.
 const SMALL_SCALE = 1.2;
-// 오늘이 아닌 날의 표시: A 숫자 회색(기본), B 속 빈 숫자, C 진행 선 위 점. ?mark=로 바꿔 볼 수 있다.
-const AWAY_MARK = params.get('mark') || 'A';
 const COLUMN_GAP = 0.85;
 const local = ['localhost', '127.0.0.1'].includes(location.hostname);
 // 서비스 워커는 컴퓨터(localhost)에서는 켜지 않는다. 시험할 때는 ?sw를 붙인다.
@@ -139,7 +137,7 @@ function safeArea() {
  */
 function arrange(page) {
   const [W, H] = [innerWidth, innerHeight];
-  if (cardMode) return { w: CARD_W, h: CARD_H, items: layout(page, measure, { away: away() }) };
+  if (cardMode) return { w: CARD_W, h: CARD_H, items: layout(page, measure) };
   const [st, sr, sb, sl] = safeArea();
   if (W > H) {
     const [aw, ah] = [W - sl - sr, H - st - sb];
@@ -147,124 +145,70 @@ function arrange(page) {
     const [w, h, paneH] = [W / k, H / k, ah / k];
     const ox = sl / k + (aw / k - 840) / 2;
     const oy = st / k;
-    const items = layout(page, measure, { width: w, height: h, top: 0, quoteTop: 40, bottom: paneH, textScale: TEXT_SCALE, digitScale: DIGIT_SCALE, smallScale: SMALL_SCALE, columnGap: COLUMN_GAP, away: away() });
+    const items = layout(page, measure, { width: w, height: h, top: 0, quoteTop: 40, bottom: paneH, textScale: TEXT_SCALE, digitScale: DIGIT_SCALE, smallScale: SMALL_SCALE, columnGap: COLUMN_GAP });
     const headTop = Math.max(0, (paneH - 340) / 2);
     return { w, h, items, shift: { head: [ox, oy + headTop], quote: [ox + 420, oy] } };
   }
-  if (H / W < CARD_H / CARD_W) return { w: CARD_W, h: CARD_H, items: layout(page, measure, { away: away() }) };
+  if (H / W < CARD_H / CARD_W) return { w: CARD_W, h: CARD_H, items: layout(page, measure) };
   const k = W / CARD_W;
   const h = H / k;
   // 윈도우 카드의 윗여백(62)에 상태 표시줄 높이를 다 더하면 머리가 낮아 보여, 30단위 덜 내린다.
   const top = Math.max(0, st / k - HEAD_TUCK);
-  return { w: CARD_W, h, items: layout(page, measure, { width: CARD_W, height: h, top, bottom: h - sb / k, textScale: TEXT_SCALE, digitScale: DIGIT_SCALE, smallScale: SMALL_SCALE, columnGap: COLUMN_GAP, away: away() }) };
+  return { w: CARD_W, h, items: layout(page, measure, { width: CARD_W, height: h, top, bottom: h - sb / k, textScale: TEXT_SCALE, digitScale: DIGIT_SCALE, smallScale: SMALL_SCALE, columnGap: COLUMN_GAP }) };
 }
 
 /** 세로 화면에서 위쪽 묶음을 안전 영역보다 덜 내리는 거리(단위). */
 const HEAD_TUCK = 30;
 
 let page = null;
+// 글꼴이 들어왔거나 3초를 기다린 뒤부터 그린다(start).
+let fontsSettled = false;
+let markDrawn;
+/** 처음 그렸을 때 끝나는 약속. */
+const firstDraw = new Promise((resolve) => { markDrawn = resolve; });
+const hasDrawn = () => document.querySelector('#cal svg') !== null;
 
 function draw() {
-  if (!page) return;
+  if (!page || !fontsSettled) return;
   document.body.classList.toggle('red', isRed(page));
   const el = document.getElementById('cal');
   el.classList.toggle('card', cardMode);
   const { w, h, items, shift } = arrange(page);
   el.innerHTML = svg(items, w, h, shift);
+  document.getElementById('problem').hidden = true;
+  document.body.dataset.ready = '1';
+  markDrawn();
 }
 
-// 쓸어서 보는 날: 오늘에서 며칠 앞·뒤인지. 다시 열거나 날짜가 바뀌면 0(오늘)으로 돌아온다.
-let offset = 0;
-let todayKey = '';
-const away = () => (offset ? { mark: AWAY_MARK, today: today() } : null);
-
 let shown = '';
-/** 저장된 데이터로 보는 날의 장을 그린다. 보는 날이 그대로면 force일 때만 다시 읽는다. */
+let reading = 0;
+/** 저장된 데이터로 오늘 장을 그린다. 날짜가 그대로면 force일 때만 다시 읽는다. */
 async function refresh(force = false) {
   const t = today();
-  if (t.join('-') !== todayKey) {
-    todayKey = t.join('-');
-    offset = 0;
-  }
-  const [lo, hi] = swipeRange(t);
-  offset = Math.min(hi, Math.max(lo, offset));
-  const v = shiftDate(t, offset);
-  const key = `${v.join('-')}/${offset}`;
+  const key = t.join('-');
   if (key === shown && !force) return;
+  const mine = ++reading;
   const store = await storeReady;
   const index = await storedIndex(store);
   if (!index) return; // 저장된 것이 없음: update()가 받은 뒤 그린다.
+  const next = await loadPage(t, index, cachedGet(store, index));
+  if (mine !== reading) return; // 그사이 새로 읽기 시작했으면 그쪽 결과를 쓴다.
   shown = key;
-  page = await loadPage(v, index, cachedGet(store, index));
+  page = next;
   const WHY = { broken: '깨짐', norow: '오늘 줄 없음', fail: '받기 실패' };
   for (const [name, why] of page.errors) console.warn(`데이터 ${WHY[why] ?? why}: ${name}`);
   document.getElementById('offline').hidden = true;
   draw();
-  document.body.dataset.ready = '1';
-}
-
-/**
- * 오른쪽으로 쓸면 이전 날, 왼쪽으로 쓸면 다음 날(올해 1월 1일부터 내일까지).
- * 손가락의 마지막 자리를 touchmove로 따라가고, 손을 뗄 때(touchend)뿐 아니라
- * 브라우저가 몸짓을 가져갈 때(touchcancel)도 그 자리로 판단한다.
- */
-function watchSwipe() {
-  let start = null;
-  let last = null;
-  const begin = (e) => {
-    const p = e.touches[0];
-    start = e.touches.length === 1 ? { x: p.clientX, y: p.clientY, t: Date.now() } : null;
-    last = start && { x: start.x, y: start.y };
-    debug(`터치 시작 ${Math.round(p.clientX)},${Math.round(p.clientY)}`);
-  };
-  const move = (e) => {
-    if (!start) return;
-    const p = e.touches[0];
-    last = { x: p.clientX, y: p.clientY };
-  };
-  const finish = (e) => {
-    if (!start) return;
-    const p = e.changedTouches && e.changedTouches[0];
-    const end = p ? { x: p.clientX, y: p.clientY } : last;
-    const [dx, dy] = [end.x - start.x, end.y - start.y];
-    const ms = Date.now() - start.t;
-    start = null;
-    const ok = ms < 1000 && Math.abs(dx) >= 40 && Math.abs(dx) >= Math.abs(dy) * 1.2;
-    debug(`${e.type} dx=${Math.round(dx)} dy=${Math.round(dy)} ${ms}ms → ${ok ? (dx > 0 ? '이전 날' : '다음 날') : '넘기지 않음'}`);
-    if (!ok) return;
-    offset += dx > 0 ? -1 : 1;
-    refresh();
-  };
-  document.addEventListener('touchstart', begin, { passive: true });
-  document.addEventListener('touchmove', move, { passive: true });
-  document.addEventListener('touchend', finish, { passive: true });
-  document.addEventListener('touchcancel', finish, { passive: true });
-}
-
-// ?debug: 화면 아래에 앱 판과 마지막 터치를 보여 준다(휴대폰에서 원인을 찾을 때).
-const debugging = params.has('debug');
-let cacheName = '';
-if (debugging && 'caches' in self) caches.keys().then((k) => { cacheName = k.filter((n) => n !== DATA_CACHE).join(','); debug('준비'); });
-function debug(message) {
-  if (!debugging) return;
-  const el = document.getElementById('problem');
-  el.textContent = `${cacheName || '저장 없음'} · 보는 날 ${offset >= 0 ? '+' : ''}${offset} · ${message}`;
-  el.hidden = false;
-}
-
-/** 다시 보일 때는 오늘로 돌아온다. */
-function backToToday() {
-  offset = 0;
-  refresh();
 }
 
 let updating = null;
-/** 인터넷으로 목록을 새로 받아 바뀐 데이터를 저장하고, 바뀌었으면 다시 그린다. 앱 파일의 새 판도 확인한다. */
+/** 인터넷으로 목록을 새로 받아 바뀐 데이터를 저장하고, 오늘 쓸 것이 바뀌었으면 바로 다시 그린다. 앱 파일의 새 판도 확인한다. */
 function update() {
   updating ??= (async () => {
-    const r = await sync(await storeReady, fetchFresh, today());
+    const r = await sync(await storeReady, fetchFresh, today(), async (changed) => {
+      if (changed.length || !page) await refresh(true);
+    });
     for (const path of r.failed ?? []) console.warn(`데이터 받기 실패: ${path}`);
-    if (r.online && (r.changed.length || !page)) await refresh(true);
     // 처음 여는데 인터넷이 없어 그릴 것이 없으면 안내한다. 연결되면 online 이벤트로 다시 받는다.
     if (!page) document.getElementById('offline').hidden = false;
     if (useWorker) navigator.serviceWorker.getRegistration().then((reg) => reg && reg.update()).catch(() => null);
@@ -279,6 +223,10 @@ function showGuide() {
 // 그리지 못했을 때 까닭을 화면 아래에 작게 보여 준다(빈 화면으로 남지 않게).
 let step = '시작';
 function showProblem(message) {
+  if (hasDrawn()) {
+    console.warn(message);
+    return;
+  }
   const el = document.getElementById('problem');
   el.textContent = `일력을 그리지 못했습니다 (${step}): ${message}`;
   el.hidden = false;
@@ -291,45 +239,57 @@ function within(promise, ms) {
   return Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms))]);
 }
 
-async function start() {
-  if (!installed() && !preview) {
-    showGuide();
-    return;
-  }
-  // 글꼴은 3초까지만 기다린다. 그 뒤에는 기기 글꼴로 그리고, 글꼴이 들어오면 다시 그린다.
-  step = '글꼴';
-  const fonts = Promise.all(
-    Object.values(FACE).map((f) => document.fonts.load(fontCss(f, 16), '가0').catch(() => null))
-  );
-  await within(fonts, 3000);
-  fonts.then(() => draw());
-  step = '데이터';
-  await refresh();
-  step = '받기';
-  await update();
-  step = '그리기 끝';
-  const watchdog = document.getElementById('problem');
-  const waiting = !document.getElementById('offline').hidden;
-  if (!document.querySelector('#cal svg') && watchdog.hidden && !waiting) showProblem('그림이 만들어지지 않음');
-  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => null);
+/** 서비스 워커를 켠다. 설치하면서 앱 파일과 글꼴을 다시 받으므로 첫 그림을 방해하지 않게 나중에 부른다. */
+function registerWorker() {
+  if (useWorker) navigator.serviceWorker.register('sw.js').catch((e) => console.warn(`서비스 워커를 켜지 못함: ${e.message}`));
+}
+
+/** 날짜, 화면 크기, 인터넷 연결이 바뀌는 것을 지켜본다. */
+function watch() {
   // 화면이 보일 때만 1분마다 날짜를 확인한다. 다시 보일 때는 새 데이터도 받아 본다.
   let timer = null;
   const startTimer = () => { timer ??= setInterval(refresh, 60 * 1000); };
   const stopTimer = () => { clearInterval(timer); timer = null; };
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) stopTimer();
-    else { backToToday(); update(); startTimer(); }
+    else { refresh(); update(); startTimer(); }
   });
-  addEventListener('pageshow', backToToday);
-  watchSwipe();
+  addEventListener('pageshow', () => refresh());
   addEventListener('online', () => update());
   addEventListener('resize', draw);
-  startTimer();
+  if (!document.hidden) startTimer();
+}
+
+async function start() {
+  if (!installed() && !preview) {
+    showGuide();
+    registerWorker();
+    return;
+  }
+  // 그리지 못해도 5초 뒤에는 켠다(고친 판을 받을 수 있게).
+  within(firstDraw, 5000).then(registerWorker);
+  watch();
+  // 글꼴은 3초까지만 기다린다. 그 뒤에는 기기 글꼴로 그리고, 글꼴이 들어오면 다시 그린다.
+  // 기다리는 동안 데이터도 함께 읽고 받는다.
+  const fonts = Promise.all(
+    Object.values(FACE).map((f) => document.fonts.load(fontCss(f, 16), '가0').catch(() => null))
+  );
+  const settled = within(fonts, 3000).then(() => { fontsSettled = true; draw(); });
+  fonts.then(draw);
+  step = '데이터';
+  await refresh();
+  step = '받기';
+  await update();
+  step = '글꼴';
+  await settled;
+  step = '그리기 끝';
+  if (!hasDrawn() && document.getElementById('offline').hidden) showProblem('그림이 만들어지지 않음');
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => null);
 }
 
 // 10초 안에 일력이 그려지지 않으면 어디서 멈췄는지 보여 준다(인터넷 안내를 보이는 중이면 빼고).
 setTimeout(() => {
-  if ((installed() || preview) && !document.querySelector('#cal svg') && document.getElementById('offline').hidden) {
+  if ((installed() || preview) && !hasDrawn() && document.getElementById('offline').hidden) {
     showProblem('10초 안에 그리지 못함');
   }
 }, 10 * 1000);
@@ -344,7 +304,6 @@ if (useWorker) {
       location.reload();
     }
   });
-  navigator.serviceWorker.register('sw.js');
 }
 
 start();

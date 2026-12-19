@@ -32,17 +32,6 @@ export function progress(year, month, day) {
   return [BEFORE[month - 1] + day + (leap && month > 2 ? 1 : 0), leap ? 366 : 365];
 }
 
-/** n일 뒤(음수면 앞)의 [년, 월, 일]. */
-export function shiftDate([year, month, day], n) {
-  const t = new Date(Date.UTC(year, month - 1, day + n));
-  return [t.getUTCFullYear(), t.getUTCMonth() + 1, t.getUTCDate()];
-}
-
-/** 쓸어서 볼 수 있는 범위(오늘에서 며칠 앞·뒤): 올해 1월 1일부터 내일까지. */
-export function swipeRange(today) {
-  return [1 - progress(...today)[0], 1];
-}
-
 /** 토요일, 일요일, 공휴일은 붉은색. */
 export function isRed(page) {
   const w = weekday(page.year, page.month, page.day);
@@ -129,7 +118,6 @@ function ellipsize(lines) {
  *   bottom: 문장 묶음의 바닥. 출처 밑선은 bottom - 40, 마지막 줄 밑선은 bottom - 70
  *   textScale: 큰 날짜 숫자를 뺀 글자의 배율(휴대폰 화면용, 기본 1 = 윈도우 앱과 같음)
  *   digitScale: 큰 날짜 숫자의 배율(휴대폰 화면용, 기본 1). 숫자 윗선은 그대로 두고 밑선을 올린다.
- *   away: 오늘이 아닌 날을 볼 때 { mark: 'A'|'B'|'C', today: 오늘의 [년, 월, 일] }. 없으면 오늘.
  * 돌려주는 항목: {kind:'text', face, size, color, x, y, s, anchor} | {kind:'rect', l,t,r,b,color} | {kind:'poly', points, color}
  *   모든 항목에 group: 'head' | 'quote' | 'edge'가 붙는다(가로 화면에서 묶음별로 옮기기 위해).
  * color: 'accent' | 'pale' | 'ink' | 'gray' | 'paper' | 'lit'(달의 밝은 쪽)
@@ -222,10 +210,7 @@ export function layout(page, measure, frame = {}) {
   const day = String(page.day);
   const DIGIT = 196 * DS;
   const bearing = measure.bearing(FACE.digit, DIGIT, day[0]);
-  // 오늘이 아닌 날: A는 숫자를 회색으로, B는 속이 빈 숫자로.
-  const mark = frame.away ? frame.away.mark : '';
-  const digitColor = mark === 'A' ? 'gray' : mark === 'B' ? 'outline' : 'accent';
-  const digitEnd = textLeft(FACE.digit, DIGIT, digitColor, l - bearing, DIGIT_BASE, day);
+  const digitEnd = textLeft(FACE.digit, DIGIT, 'accent', l - bearing, DIGIT_BASE, day);
 
   // 숫자 오른쪽에 세로로: 공휴일에는 그 이름, 다른 날에는 낱말과 뜻.
   let head = '';
@@ -308,11 +293,5 @@ export function layout(page, measure, frame = {}) {
   const [nth, days] = progress(page.year, page.month, page.day);
   rect(0, H - 3, W, H, 'pale');
   rect(0, H - 3, (W * nth) / days, H, 'accent');
-  // C: 오늘이 아닌 날에는 진행 선 위 오늘 자리에 작은 점을 찍는다.
-  if (mark === 'C') {
-    const [tn, tdays] = progress(...frame.away.today);
-    const at = frame.away.today[0] === page.year ? (W * tn) / tdays : frame.away.today[0] > page.year ? W - 4 : 4;
-    lens(Math.min(W - 4, Math.max(4, at)), H - 9, 2.5, -1, 1, 'accent');
-  }
   return items;
 }
