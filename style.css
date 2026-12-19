@@ -55,6 +55,9 @@ html, body {
 .c-gray { fill: var(--gray); }
 .c-accent { fill: var(--accent); }
 .c-pale { fill: var(--pale); }
+/* 안내 화면: 빈 일력 자리가 안내를 화면 밖으로 밀어내지 않게 없애고, 길면 스크롤한다. */
+html.guide, html.guide body { height: auto; overflow: auto; }
+html.guide #cal { display: none; }
 #guide {
   box-sizing: border-box;
   padding: calc(env(safe-area-inset-top) + 48px) 28px 28px;

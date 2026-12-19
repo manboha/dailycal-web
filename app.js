@@ -216,14 +216,17 @@ function update() {
   return updating;
 }
 
+/** 브라우저로 직접 열었을 때의 안내. 일력 자리는 없애고 스크롤을 켠다(style.css의 html.guide). */
 function showGuide() {
+  document.documentElement.classList.add('guide');
   document.getElementById('guide').hidden = false;
 }
 
 // 그리지 못했을 때 까닭을 화면 아래에 작게 보여 준다(빈 화면으로 남지 않게).
+// 이미 그렸거나, 일력을 그리지 않는 안내 화면이면 콘솔에만 남긴다.
 let step = '시작';
 function showProblem(message) {
-  if (hasDrawn()) {
+  if (hasDrawn() || !document.getElementById('guide').hidden) {
     console.warn(message);
     return;
   }
